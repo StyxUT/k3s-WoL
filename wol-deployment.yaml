@@ -17,6 +17,15 @@ spec:
       labels:
         app: wol 
     spec:
+      affinity:
+       nodeAffinity:
+         requiredDuringSchedulingIgnoredDuringExecution:
+           nodeSelectorTerms:
+           - matchExpressions:
+             - key: tpu
+               operator: NotIn
+               values:
+               - "true"
       hostNetwork: true
       containers:
       - name: wol 
