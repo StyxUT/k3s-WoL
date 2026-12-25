@@ -23,15 +23,23 @@ a mutable tag in the Deployment.
 
 The destination is unicast because a limited or subnet broadcast from
 worker-03 stays on the Services VLAN and cannot wake a host on the LAN. The
-firewall must allow only:
+narrow firewall passes are applied as logged floating quick rules:
 
-- Home Assistant `192.168.60.224/32` → worker-03 `192.168.50.223/32`, TCP/30880.
-- worker-03 `192.168.50.223/32` → Arch `192.168.0.13/32`, UDP/9.
+- Home Assistant `192.168.60.224/32` → worker-03 `192.168.50.223/32`, TCP/30880; tracker `1798214071` (current API ID `218`).
+- worker-03 `192.168.50.223/32` → Arch `192.168.0.13/32`, UDP/9; tracker `1798214072` (current API ID `219`).
 
-Before adding static ARP, inspect the existing DHCP mapping and ARP behavior for
-Arch's NIC. A static mapping is only needed if the gateway cannot deliver the
-unicast packet while Arch is asleep. Do not enable subnet-directed broadcasts.
+After applying the rules, HA's read-only `/healthz` call and one `/wol` POST
+returned HTTP 204. pfSense counters recorded the TCP and UDP passes, and Arch
+remained reachable. The packet was sent while Arch was online; a powered-off
+wake cycle was not performed. Do not enable subnet-directed broadcasts.
 
+The existing DHCP mapping already binds `192.168.0.13` to the configured MAC,
+but `arp_table_static_entry` is currently false. The DHCP API reported
+`applied: false` before this task, so the requested static-ARP change was not
+applied: doing so would also apply unrelated pending DHCP configuration. The
+test succeeded with a live dynamic ARP entry. For reliable waking after that
+entry expires, first resolve the pre-existing DHCP apply state, then enable and
+verify static ARP on the existing mapping.
 ## Apply and verify
 
 ```sh
