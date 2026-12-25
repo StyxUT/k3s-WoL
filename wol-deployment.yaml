@@ -1,37 +1,77 @@
----
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: wol
   labels:
-    app: wol
+    app.kubernetes.io/name: wol
 spec:
   replicas: 1
-  selector:
-    matchLabels:
-      app: wol 
   strategy:
     type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: wol
   template:
     metadata:
       labels:
-        app: wol 
+        app.kubernetes.io/name: wol
     spec:
-      affinity:
-       nodeAffinity:
-         requiredDuringSchedulingIgnoredDuringExecution:
-           nodeSelectorTerms:
-           - matchExpressions:
-             - key: tpu
-               operator: NotIn
-               values:
-               - "true"
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: image-registry-credentials
+      nodeSelector:
+        kubernetes.io/hostname: k3s-worker-03
       hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      terminationGracePeriodSeconds: 15
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
       containers:
-      - name: wol 
-        image: styxut/wol:latest  
-        imagePullPolicy: "Always"
-        ports:
-        - containerPort: 8880
-          name: "tcp-port" 
-          protocol: TCP
+        - name: wol
+          image: 192.168.50.222:32050/wol/wakeonlan@sha256:fbbd8e9ce783823112019dd240fcc862339f595413ad4ea2775c65e6e1662c36
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8880
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: wol-config
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 12
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 2
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL

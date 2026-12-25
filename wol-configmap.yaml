@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: wol-config
+  labels:
+    app.kubernetes.io/name: wol
+data:
+  WOL_TARGET: "192.168.0.13"
+  WOL_UDP_PORT: "9"
+  WOL_ALLOWED_MACS: "f4:e9:d4:bd:50:92"
+  WOL_ALLOWED_CLIENTS: "192.168.60.224/32"
